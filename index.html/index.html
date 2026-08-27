@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GlobalVertical | Enterprise FCL CPQ System</title>
+    
+    <!-- Fonts: Playfair Display for Luxury/Titles, Inter for Data/Body -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+    
+    <!-- External Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        /* ==========================================================================
+           1. Design Tokens & Core CSS
+           ========================================================================== */
+        :root {
+            /* Color Palette */
+            --bg-ivory: #F8F6F1;
+            --pure-white: #FFFFFF;
+            --deep-black: #151515;
+            --warm-grey: #8A8883;
+            --border-grey: #E5E4E0;
+            --gold: #B89B5E;
+            --gold-hover: #9E8550;
+            --ocean-blue: #1A365D;
+            --danger: #9B2C2C;
+            --success: #1E8E3E;
+            --profit-green: #0d8246;
+
+            /* Typography */
+            --font-title: 'Playfair Display', serif;
+            --font-body: 'Inter', 'Helvetica Neue', sans-serif;
+            --font-numeric: 'Inter', monospace;
+
+            /* Shadows & Radius */
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.1);
+            --radius-sm: 2px;
+            --radius-md: 4px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background-color: var(--bg-ivory); color: var(--deep-black); font-family: var(--font-body); font-size: 13px; -webkit-font-smoothing: antialiased; }
+        h1, h2, h3, h4 { font-family: var(--font-title); font-weight: 600; }
+        input, select, button { font-family: inherit; outline: none; }
+        button { cursor: pointer; border: none; transition: 0.2s ease; border-radius: var(--radius-sm); }
+        
+        /* ==========================================================================
+           2. Layout Structure
+           ========================================================================== */
+        .app-container { display: flex; height: 100vh; overflow: hidden; }
+        
+        /* Sidebar */
+        .sidebar { width: 260px; background: var(--pure-white); border-right: 1px solid var(--border-grey); display: flex; flex-direction: column; z-index: 10; }
+        .brand { padding: 30px; text-align: center; border-bottom: 1px solid var(--border-grey); margin-bottom: 20px; }
+        .brand svg { width: 140px; margin-bottom: 10px; }
+        .brand p { font-size: 10px; color: var(--warm-grey); letter-spacing: 1px; text-transform: uppercase; }
+        
+        .nav-menu { list-style: none; display: flex; flex-direction: column; }
+        .nav-item { padding: 16px 30px; color: var(--warm-grey); font-weight: 500; cursor: pointer; transition: 0.2s; border-left: 3px solid transparent; font-size: 14px; }
+        .nav-item:hover { color: var(--deep-black); background: var(--bg-ivory); }
+        .nav-item.active { color: var(--deep-black); border-color: var(--gold); background: var(--bg-ivory); font-weight: 600; }
+
+        /* Main Content */
+        .main-content { flex: 1; padding: 40px 60px; overflow-y: auto; position: relative; }
+        .page-section { display: none; animation: fadeIn 0.3s ease; }
+        .page-section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* ==========================================================================
+           3. UI Components
+           ========================================================================== */
+        .header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 30px; border-bottom: 1px solid var(--border-grey); padding-bottom: 15px; }
+        .header h2 { font-size: 28px; color: var(--ocean-blue); }
+        
+        .btn-primary { background: var(--gold); color: var(--pure-white); padding: 10px 20px; font-weight: 500; }
+        .btn-primary:hover { background: var(--gold-hover); }
+        .btn-secondary { background: var(--pure-white); color: var(--deep-black); border: 1px solid var(--border-grey); padding: 10px 20px; }
+        .btn-secondary:hover { border-color: var(--deep-black); }
+        .btn-danger { background: var(--danger); color: white; padding: 6px 12px; font-size: 12px; }
+
+        .card { background: var(--pure-white); border: 1px solid var(--border-grey); padding: 24px; margin-bottom: 24px; box-shadow: var(--shadow-sm); }
+        .card-title { font-size: 16px; margin-bottom: 20px; border-bottom: 1px solid var(--border-grey); padding-bottom: 10px; color: var(--ocean-blue); font-family: var(--font-title); }
+
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+
+        .stat-card { background: var(--pure-white); padding: 20px; border: 1px solid var(--border-grey); border-left: 3px solid var(--ocean-blue); }
+        .stat-label { color: var(--warm-grey); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+        .stat-value { font-family: var(--font-numeric); font-size: 24px; font-weight: 600; color: var(--deep-black); }
+
+        .form-group { display: flex; flex-direction: column; gap: 6px; }
+        .form-group label { font-size: 11px; color: var(--warm-grey); text-transform: uppercase; font-weight: 600; }
+        .form-group input, .form-group select { padding: 10px 12px; border: 1px solid var(--border-grey); background: var(--bg-ivory); font-size: 13px; transition: 0.2s; border-radius: var(--radius-sm); }
+        .form-group input:focus, .form-group select:focus { border-color: var(--gold); background: var(--pure-white); }
+        .required::after { content: ' *'; color: var(--danger); }
+
+        /* Tables */
+        .data-table { width: 100%; border-collapse: collapse; }
+        .data-table th { padding: 12px; border-bottom: 2px solid var(--border-grey); color: var(--warm-grey); font-size: 11px; text-transform: uppercase; text-align: left; }
+        .data-table td { padding: 14px 12px; border-bottom: 1px solid var(--border-grey); font-size: 13px; vertical-align: middle; }
+        .status-badge { padding: 4px 8px; font-size: 10px; text-transform: uppercase; border-radius: 12px; font-weight: 600; letter-spacing: 0.5px; }
+        .status-Active { background: #E6F4EA; color: var(--success); }
+        .status-Draft { background: #F3F4F6; color: var(--warm-grey); }
+        .status-Expired { background: #FCE8E6; color: var(--danger); }
+
+        /* Charge Breakdown UI */
+        .charge-header { display: grid; grid-template-columns: 2.5fr 1fr 1fr 1fr; gap: 10px; padding: 10px 0; border-bottom: 2px solid var(--border-grey); font-size: 11px; color: var(--warm-grey); text-transform: uppercase; font-weight: 600; }
+        .charge-row { display: grid; grid-template-columns: 2.5fr 1fr 1fr 1fr; gap: 10px; align-items: center; padding: 12px 0; border-bottom: 1px dashed var(--border-grey); }
+        .charge-name .zh { font-weight: 600; font-size: 13px; color: var(--deep-black); }
+        .charge-name .en { font-size: 11px; color: var(--warm-grey); margin-top: 2px; }
+        .money-input { position: relative; }
+        .money-input::before { content: 'USD'; position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--warm-grey); font-size: 11px; font-weight: 600; }
+        .money-input input { width: 100%; padding: 8px 10px 8px 45px; font-family: var(--font-numeric); text-align: right; border: 1px solid var(--border-grey); border-radius: var(--radius-sm); }
+        .profit-display { text-align: right; font-family: var(--font-numeric); font-weight: 600; color: var(--profit-green); }
+
+        .totals-container { margin-top: 20px; background: var(--bg-ivory); border: 1px solid var(--border-grey); padding: 20px; border-radius: var(--radius-sm); }
+        .total-row { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 13px; color: var(--deep-black); }
+        .total-row.grand { font-size: 20px; font-weight: 700; color: var(--ocean-blue); border-top: 1px solid var(--border-grey); padding-top: 15px; margin-top: 10px; }
+        
+        .profit-analysis { margin-top: 20px; padding: 15px; background: #eaf4f0; border-left: 4px solid var(--profit-green); display: flex; justify-content: space-between; }
+        .profit-analysis div { text-align: center; }
+        .profit-analysis .label { font-size: 11px; color: var(--warm-grey); text-transform: uppercase; }
+        .profit-analysis .val { font-family: var(--font-numeric); font-size: 18px; font-weight: 700; color: var(--profit-green); }
+
+        /* Toast / Alert */
+        #toast { position: fixed; bottom: 20px; right: 20px; background: var(--deep-black); color: white; padding: 12px 24px; border-radius: 4px; display: none; z-index: 9999; box-shadow: var(--shadow-md); }
+
+        /* ==========================================================================
+           4. Hidden Export Render Area (Strictly English for Clients)
+           ========================================================================== */
+        #export-layer { position: absolute; left: -9999px; top: 0; background: white; width: 1080px; }
+        .pdf-template { padding: 60px; font-family: 'Helvetica Neue', Arial, sans-serif; color: #151515; background: #fff; }
+        .pdf-header { display: flex; justify-content: space-between; border-bottom: 2px solid #1A365D; padding-bottom: 20px; margin-bottom: 30px; }
+        .pdf-header-right { text-align: right; }
+        .pdf-title { font-family: 'Times New Roman', serif; font-size: 32px; font-weight: bold; color: #1A365D; margin-bottom: 5px; }
+        .pdf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-bottom: 30px; }
+        .pdf-box { background: #f9f9f9; padding: 15px; border: 1px solid #eee; }
+        .pdf-box-title { font-size: 12px; font-weight: bold; color: #B89B5E; text-transform: uppercase; margin-bottom: 10px; letter-spacing: 1px; border-bottom: 1px solid #ddd; padding-bottom: 5px; }
+        .pdf-info-line { margin-bottom: 8px; font-size: 13px; line-height: 1.4; }
+        .pdf-info-line strong { display: inline-block; width: 120px; color: #555; }
+        
+        .pdf-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .pdf-table th { background: #1A365D; color: white; padding: 10px; font-size: 11px; text-align: left; }
+        .pdf-table td { padding: 12px 10px; border-bottom: 1px solid #eee; font-size: 12px; }
+        .pdf-table td.num { font-family: monospace; text-align: right; }
+        
+        .pdf-total-area { display: flex; justify-content: flex-end; margin-top: 30px; }
+        .pdf-total-box { width: 400px; border: 2px solid #1A365D; padding: 20px; background: #fafafa; }
+        .pdf-total-line { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 13px; font-weight: bold; color: #555; }
+        .pdf-total-grand { display: flex; justify-content: space-between; font-size: 20px; font-weight: bold; color: #B89B5E; margin-top: 15px; padding-top: 15px; border-top: 1px solid #ccc; }
+        .pdf-footer { margin-top: 50px; font-size: 10px; color: #888; text-align: center; border-top: 1px solid #eee; padding-top: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="brand">
+            <!-- Programmatically generating Company Logo SVG -->
+            <svg viewBox="0 0 400 120" xmlns="http://www.w3.org/2000/svg">
+                <path d="M50 20 L30 80 L70 80 Z" fill="#1A365D"/>
+                <path d="M40 50 L60 50 L80 100 L20 100 Z" fill="#B89B5E" opacity="0.8"/>
+                <text x="110" y="65" font-family="'Playfair Display', serif" font-size="42" font-weight="bold" fill="#1A365D">Global<tspan fill="#B89B5E">Vertical</tspan></text>
+                <text x="115" y="90" font-family="'Inter', sans-serif" font-size="12" fill="#8A8883" letter-spacing="4">LOGISTICS ENTERPRISE</text>
+            </svg>
+            <p>CPQ System V2.0</p>
+        </div>
+        <ul class="nav-menu">
+            <li class="nav-item active" onclick="App.UI.navigate('dashboard')">数据驾驶舱 Dashboard</li>
+            <li class="nav-item" onclick="App.UI.navigate('create-quote')">新建报价 Create Quote</li>
+            <li class="nav-item" onclick="App.UI.navigate('database')">报价数据库 Database</li>
+            <li class="nav-item" onclick="App.UI.navigate('analytics')">利润与趋势 Analytics</li>
+            <li class="nav-item" onclick="App.UI.navigate('settings')" style="margin-top: auto; border-top: 1px solid var(--border-grey);">系统与备份 System</li>
+        </ul>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        
+        <!-- 1. Dashboard -->
+        <section id="dashboard" class="page-section active">
+            <div class="header">
+                <h2>数据驾驶舱 (Dashboard)</h2>
+            </div>
+            <div class="grid-4" style="margin-bottom: 30px;">
+                <div class="stat-card"><div class="stat-label">总报价数量 (Total Quotes)</div><div class="stat-value" id="dash-total">0</div></div>
+                <div class="stat-card"><div class="stat-label">有效报价 (Active Quotes)</div><div class="stat-value" id="dash-active" style="color:var(--success)">0</div></div>
+                <div class="stat-card"><div class="stat-label">平均报价金额 (Avg Value)</div><div class="stat-value" id="dash-avg">USD 0.00</div></div>
+                <div class="stat-card"><div class="stat-label">总预期利润 (Est. Profit)</div><div class="stat-value" id="dash-profit" style="color:var(--profit-green)">USD 0.00</div></div>
+            </div>
+            <div class="card">
+                <div class="card-title">最近报价动态 (Recent Activities)</div>
+                <table class="data-table">
+                    <thead><tr><th>Quote ID</th><th>Date</th><th>Customer</th><th>Route</th><th>Amount (USD)</th><th>Status</th></tr></thead>
+                    <tbody id="dash-recent-table"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 2. Create/Edit Quote -->
+        <section id="create-quote" class="page-section">
+            <div class="header">
+                <h2>配置物流方案 (Quotation Configurator)</h2>
+                <div style="display:flex; gap:10px;">
+                    <button class="btn-secondary" onclick="App.Export.generatePDF()">📄 导出商务PDF</button>
+                    <button class="btn-secondary" onclick="App.Export.generateImage()">🖼️ 导出超清图</button>
+                    <button class="btn-primary" onclick="App.Logic.saveQuote()">💾 保存报价数据</button>
+                </div>
+            </div>
+
+            <!-- Header Info -->
+            <input type="hidden" id="q-sys-id">
+            <input type="hidden" id="q-sys-version">
+            
+            <div class="card">
+                <div class="card-title">1. 客户基本信息 (Customer Info) <span id="quote-id-display" style="float:right; font-family:var(--font-numeric); color:var(--warm-grey);"></span></div>
+                <div class="grid-4">
+                    <div class="form-group"><label class="required">Customer Name (客户名称)</label><input type="text" id="q-cust-name" placeholder="B2B Client Name"></div>
+                    <div class="form-group"><label>Company (公司)</label><input type="text" id="q-cust-comp" placeholder="Company LLC"></div>
+                    <div class="form-group"><label>Email (邮箱)</label><input type="email" id="q-cust-email" placeholder="contact@client.com"></div>
+                    <div class="form-group"><label class="required">Valid Until (有效期至)</label><input type="date" id="q-valid-date"></div>
+                </div>
+            </div>
+
+            <!-- Trade & Route -->
+            <div class="card">
+                <div class="card-title">2. 贸易条款与路由 (Trade & Route)</div>
+                <div class="grid-4">
+                    <div class="form-group">
+                        <label class="required">Trade Term (贸易条款)</label>
+                        <select id="q-trade-term" onchange="App.Logic.updateServiceOptions()">
+                            <option value="">-- Select --</option>
+                            <option value="EXW">EXW (工厂交货)</option>
+                            <option value="FOB">FOB (船上交货)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="required">Service Type (服务类型)</label>
+                        <select id="q-service" onchange="App.Logic.buildChargeTemplate()"><option value="">-- Select Term First --</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label class="required">Container (柜型)</label>
+                        <select id="q-container" onchange="App.Logic.matchOceanRate()"></select>
+                    </div>
+                    <div class="form-group"><label>Commodity (品名)</label><input type="text" id="q-commodity" value="General Cargo"></div>
+                    
+                    <div class="form-group"><label class="required">Origin Port (起运港)</label><select id="q-pol" onchange="App.Logic.matchOceanRate()"></select></div>
+                    <div class="form-group"><label class="required">Dest Port (目的港)</label><select id="q-pod" onchange="App.Logic.matchOceanRate()"></select></div>
+                </div>
+
+                <!-- Address Module (Controlled by Rules) -->
+                <div class="grid-2" style="margin-top: 20px; display: none;" id="address-module">
+                    <div class="form-group" id="block-origin-addr"><label>中国提货地址 (Origin Pickup)</label><input type="text" id="q-addr-origin" placeholder="详细地址 / City"></div>
+                    <div class="form-group" id="block-dest-addr"><label>美国送货地址 (US Delivery)</label><input type="text" id="q-addr-dest" placeholder="Street / Zip / State"></div>
+                </div>
+            </div>
+
+            <!-- Pricing Engine -->
+            <div class="card">
+                <div class="card-title">3. 费用引擎 (Pricing Engine)</div>
+                <div class="charge-header">
+                    <div>Charge Item (费用项目)</div>
+                    <div>Cost Price (底价/成本)</div>
+                    <div>Selling Price (销售价/对外)</div>
+                    <div style="text-align:right;">Est. Profit (利润)</div>
+                </div>
+                <div id="charges-container">
+                    <!-- JavaScript Injected Rows -->
+                    <div style="padding: 20px; text-align: center; color: var(--warm-grey);">Please select Trade Term and Service to generate pricing template.</div>
+                </div>
+
+                <div class="totals-container">
+                    <div class="total-row"><span>Origin Charges (起运地杂费):</span><strong id="tot-origin">USD 0.00</strong></div>
+                    <div class="total-row"><span>Ocean Freight (海运费):</span><strong id="tot-ocean">USD 0.00</strong></div>
+                    <div class="total-row"><span>Destination Charges (目的地杂费):</span><strong id="tot-dest">USD 0.00</strong></div>
+                    <div class="total-row grand"><span>GRAND TOTAL (对外总报价):</span><span id="tot-grand">USD 0.00</span></div>
+                </div>
+
+                <!-- Internal Profit Analysis (Hidden in Export) -->
+                <div class="profit-analysis">
+                    <div><div class="label">Total Cost (总成本)</div><div class="val" style="color:var(--danger)" id="prof-cost">USD 0.00</div></div>
+                    <div><div class="label">Total Selling (总销售)</div><div class="val" id="prof-sell">USD 0.00</div></div>
+                    <div><div class="label">Net Profit (净利润)</div><div class="val" id="prof-net">USD 0.00</div></div>
+                    <div><div class="label">Margin (利润率)</div><div class="val" id="prof-margin">0.00%</div></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. Database -->
+        <section id="database" class="page-section">
+            <div class="header">
+                <h2>报价数据库 (Quotation Database)</h2>
+                <input type="text" id="db-search" placeholder="Search ID, Client, Route..." style="padding:10px 15px; width:300px; border:1px solid var(--border-grey); border-radius:var(--radius-sm);" onkeyup="App.UI.renderDB()">
+            </div>
+            <div class="card">
+                <table class="data-table">
+                    <thead><tr><th>Quote ID</th><th>Ver</th><th>Customer</th><th>Route</th><th>Service</th><th>Grand Total</th><th>Status</th><th>Actions</th></tr></thead>
+                    <tbody id="db-table-body"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 4. Analytics -->
+        <section id="analytics" class="page-section">
+            <div class="header"><h2>利润与趋势分析 (Analytics)</h2></div>
+            <div class="card">
+                <div class="card-title">内部利润分析概览 (Profitability Overview)</div>
+                <div id="chart-profit" style="width: 100%; height: 350px;"></div>
+            </div>
+        </section>
+
+        <!-- 5. Settings / Backup -->
+        <section id="settings" class="page-section">
+            <div class="header"><h2>系统与数据安全 (System & Backup)</h2></div>
+            <div class="card">
+                <div class="card-title">数据备份与恢复 (Data Backup & Restore)</div>
+                <p style="margin-bottom: 15px; font-size: 13px; color: var(--warm-grey);">系统采用纯前端 LocalStorage 存储架构。为防止浏览器清理缓存导致数据丢失，请定期将数据库导出为 JSON 文件保存在本地电脑。</p>
+                <button class="btn-primary" onclick="App.Storage.exportJSON()">下载系统全量数据 (Export JSON)</button>
+                
+                <hr style="border:none; border-top:1px dashed var(--border-grey); margin:20px 0;">
+                
+                <p style="margin-bottom: 15px; font-size: 13px; color: var(--warm-grey);">如需更换电脑或恢复数据，请上传之前的备份文件。</p>
+                <input type="file" id="file-import" accept=".json" style="display:none;" onchange="App.Storage.importJSON(event)">
+                <button class="btn-secondary" onclick="document.getElementById('file-import').click()">恢复系统数据 (Import JSON)</button>
+                <button class="btn-danger" style="float:right;" onclick="if(confirm('警告：此操作将清空所有数据，不可逆！确认吗？')) { localStorage.removeItem('GV_DB'); location.reload(); }">清空系统 (Reset)</button>
+            </div>
+        </section>
+    </main>
+</div>
+
+<!-- ==========================================================================
+     HIDDEN EXPORT LAYER (PDF & PNG) - Strictly English & Formatted
+     ========================================================================== -->
+<div id="export-layer">
+    <div class="pdf-template" id="pdf-content">
+        <div class="pdf-header">
+            <div>
+                <!-- Inline SVG Logo for perfect PDF rendering -->
+                <svg viewBox="0 0 400 120" style="width: 200px; margin-bottom: 10px;">
+                    <path d="M50 20 L30 80 L70 80 Z" fill="#1A365D"/>
+                    <path d="M40 50 L60 50 L80 100 L20 100 Z" fill="#B89B5E" opacity="0.8"/>
+                    <text x="110" y="65" font-family="'Times New Roman', serif" font-size="42" font-weight="bold" fill="#1A365D">Global<tspan fill="#B89B5E">Vertical</tspan></text>
+                    <text x="115" y="90" font-family="'Helvetica Neue', sans-serif" font-size="12" fill="#555" letter-spacing="4">LOGISTICS ENTERPRISE</text>
+                </svg>
+                <div style="font-size: 12px; color: #777;">International Supply Chain Solutions<br>Origin: China | Destination: USA</div>
+            </div>
+            <div class="pdf-header-right">
+                <div class="pdf-title">QUOTATION</div>
+                <div style="font-size: 14px; font-weight: bold; color: #555;">ID: <span id="exp-id"></span></div>
+                <div style="font-size: 12px; color: #777;">Date: <span id="exp-date"></span></div>
+                <div style="font-size: 12px; color: #9B2C2C; margin-top: 5px;">Valid Until: <span id="exp-valid"></span></div>
+            </div>
+        </div>
+
+        <div class="pdf-grid">
+            <div class="pdf-box">
+                <div class="pdf-box-title">Client Information</div>
+                <div class="pdf-info-line"><strong>To:</strong> <span id="exp-cust"></span></div>
+                <div class="pdf-info-line"><strong>Company:</strong> <span id="exp-comp"></span></div>
+            </div>
+            <div class="pdf-box">
+                <div class="pdf-info-line" style="margin-top:10px;"><strong>Trade Term:</strong> <span id="exp-term"></span></div>
+                <div class="pdf-info-line"><strong>Service Type:</strong> <span id="exp-service"></span></div>
+            </div>
+        </div>
+
+        <div class="pdf-box">
+            <div class="pdf-box-title">Shipment Details</div>
+            <div class="pdf-grid" style="margin-bottom:0; gap:20px;">
+                <div>
+                    <div class="pdf-info-line"><strong>POL (Origin):</strong> <span id="exp-pol"></span></div>
+                    <div class="pdf-info-line"><strong>POD (Dest):</strong> <span id="exp-pod"></span></div>
+                    <div class="pdf-info-line" id="exp-pickup-wrap"><strong>Pickup Addr:</strong> <span id="exp-pickup"></span></div>
+                </div>
+                <div>
+                    <div class="pdf-info-line"><strong>Container:</strong> <span id="exp-container"></span></div>
+                    <div class="pdf-info-line"><strong>Commodity:</strong> <span id="exp-commodity"></span></div>
+                    <div class="pdf-info-line" id="exp-deliv-wrap"><strong>Delivery Addr:</strong> <span id="exp-deliv"></span></div>
+                </div>
+            </div>
+        </div>
+
+        <table class="pdf-table" style="margin-top: 30px;">
+            <thead><tr><th style="width: 50%;">CHARGE DESCRIPTION (English Only)</th><th style="width: 25%; text-align:center;">CATEGORY</th><th style="width: 25%; text-align:right;">AMOUNT (USD)</th></tr></thead>
+            <tbody id="exp-charges-body"></tbody>
+        </table>
+
+        <div class="pdf-total-area">
+            <div class="pdf-total-box">
+                <div class="pdf-total-line"><span>Origin Total:</span><span id="exp-tot-org">0.00</span></div>
+                <div class="pdf-total-line"><span>Ocean Freight:</span><span id="exp-tot-ocn">0.00</span></div>
+                <div class="pdf-total-line"><span>Destination Total:</span><span id="exp-tot-dst">0.00</span></div>
+                <div class="pdf-total-grand"><span>GRAND TOTAL:</span><span id="exp-tot-grd">USD 0.00</span></div>
+            </div>
+        </div>
+        
+        <div class="pdf-footer">
+            System Generated Document by GlobalVertical Enterprise CPQ.<br>
+            All business transactions are subject to our Standard Trading Conditions. Rates are subject to space and equipment availability.
+        </div>
+    </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- ==========================================================================
+     CORE APPLICATION JAVASCRIPT ARCHITECTURE
+     ========================================================================== -->
+<script>
+/**
+ * GlobalVertical Enterprise App
+ * Pure Front-End, Modular Objects Structure
+ */
+const App = {};
+
+// --- 1. DATABASES (JSON Mocks) ---
+App.DB = {
+    PortsOrigin: ["Shanghai", "Ningbo", "Shenzhen", "Qingdao", "Tianjin", "Xiamen", "Yantian", "Nansha"],
+    PortsDest: ["Los Angeles", "Long Beach", "New York", "Savannah", "Houston", "Seattle", "Oakland"],
+    Containers: ["20GP", "40GP", "40HQ"],
+    
+    // Core Language & Template Dictionary
+    Dict: {
+        dom_truck: { zh: "国内提货拖车费", en: "Domestic Trucking Fee", cat: "Origin" },
+        export_cus: { zh: "出口报关费", en: "Export Customs Clearance", cat: "Origin" },
+        org_local: { zh: "起运港杂费 (THC/DOC等)", en: "Origin Port Local Charges", cat: "Origin" },
+        telex: { zh: "电放费", en: "Telex Release Fee", cat: "Origin" },
+        ocean: { zh: "海运费", en: "Ocean Freight", cat: "Ocean" },
+        isps: { zh: "港口安全费", en: "ISPS Surcharge", cat: "Ocean" },
+        dest_local: { zh: "目的港杂费", en: "Destination Port Charges", cat: "Dest" },
+        import_cus: { zh: "美国进口清关费", en: "US Customs Clearance", cat: "Dest" },
+        duty_tax: { zh: "关税及税费预估", en: "Import Duty & Tax (Est.)", cat: "Dest" },
+        chassis: { zh: "车架费", en: "Chassis Fee", cat: "Dest" },
+        us_truck: { zh: "美国内陆派送费", en: "US Inland Delivery Fee", cat: "Dest" },
+    },
+    
+    // Trade Rule Templates
+    Rules: {
+        EXW: {
+            services: ["Door To Door DDP", "Door To Door DAP", "Door To Port Tax Included", "Door To Port Tax Excluded"],
+            templates: {
+                "Door To Door DDP": ["dom_truck", "export_cus", "org_local", "telex", "ocean", "isps", "dest_local", "import_cus", "duty_tax", "chassis", "us_truck"],
+                "Door To Door DAP": ["dom_truck", "export_cus", "org_local", "telex", "ocean", "isps", "dest_local", "import_cus", "chassis", "us_truck"],
+                "Door To Port Tax Included": ["dom_truck", "export_cus", "org_local", "telex", "ocean", "isps", "dest_local", "import_cus"],
+                "Door To Port Tax Excluded": ["dom_truck", "export_cus", "org_local", "telex", "ocean", "isps"]
+            }
+        },
+        FOB: {
+            services: ["Door To Door DDP", "Door To Door DAP", "Port To Port"],
+            templates: {
+                "Door To Door DDP": ["telex", "ocean", "isps", "dest_local", "import_cus", "duty_tax", "chassis", "us_truck"],
+                "Door To Door DAP": ["telex", "ocean", "isps", "dest_local", "import_cus", "chassis", "us_truck"],
+                "Port To Port": ["telex", "ocean", "isps"]
+            }
+        }
+    },
+
+    // Ocean Freight Rates (Mock)
+    Rates: [
+        { pol: "Shanghai", pod: "Los Angeles", type: "40HQ", cost: 1800, sell: 2200 },
+        { pol: "Ningbo", pod: "New York", type: "40HQ", cost: 2600, sell: 3100 },
+        { pol: "Shenzhen", pod: "Long Beach", type: "40HQ", cost: 1750, sell: 2150 }
+    ]
+};
+
+// --- 2. UTILITIES ---
+App.Utils = {
+    toast(msg) {
+        const t = document.getElementById('toast');
+        t.innerText = msg; t.style.display = 'block';
+        setTimeout(() => t.style.display = 'none', 3000);
+    },
+    formatMoney(num) { return new Intl.NumberFormat('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(num || 0); },
+    unformatMoney(str) { return parseFloat(str.replace(/,/g, '')) || 0; },
+    getTodayStr() { return new Date().toISOString().split('T')[0]; },
+    generateQuoteID() {
+        const dateStr = new Date().toISOString().split('T')[0].replace(/-/g, '');
+        let seq = 1;
+        const quotes = App.Storage.getAll();
+        quotes.forEach(q => {
+            if(q.id && q.id.includes(dateStr)) {
+                const num = parseInt(q.id.split('-').pop());
+                if(num >= seq) seq = num + 1;
+            }
+        });
+        return `GV-USA-${dateStr}-${seq.toString().padStart(3, '0')}`;
+    }
+};
+
+// --- 3. STORAGE ENGINE ---
+App.Storage = {
+    KEY: 'GV_DB_V1',
+    getAll() {
+        try { return JSON.parse(localStorage.getItem(this.KEY)) || []; } 
+        catch(e) { return []; }
+    },
+    saveAll(data) { localStorage.setItem(this.KEY, JSON.stringify(data)); },
+    saveQuote(quoteObj) {
+        let db = this.getAll();
+        const index = db.findIndex(q => q.id === quoteObj.id);
+        if(index > -1) {
+            quoteObj.version = (db[index].version || 1) + 1; // Auto version up
+            db[index] = quoteObj;
+        } else {
+            quoteObj.version = 1;
+            db.push(quoteObj);
+        }
+        this.saveAll(db);
+        return quoteObj;
+    },
+    getQuote(id) { return this.getAll().find(q => q.id === id); },
+    exportJSON() {
+        const blob = new Blob([localStorage.getItem(this.KEY) || '[]'], {type: 'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `GV_Backup_${App.Utils.getTodayStr()}.json`;
+        a.click();
+    },
+    importJSON(e) {
+        const file = e.target.files[0];
+        if(!file) return;
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            try {
+                const data = JSON.parse(event.target.result);
+                if(Array.isArray(data)) {
+                    localStorage.setItem(this.KEY, event.target.result);
+                    App.Utils.toast('数据恢复成功！');
+                    setTimeout(() => location.reload(), 1000);
+                } else throw new Error();
+            } catch(err) { alert('无效的 JSON 文件格式。'); }
+        };
+        reader.readAsText(file);
+    }
+};
+
+// --- 4. BUSINESS LOGIC ENGINE ---
+App.Logic = {
+    updateServiceOptions() {
+        const term = document.getElementById('q-trade-term').value;
+        const sel = document.getElementById('q-service');
+        sel.innerHTML = '<option value="">-- Select --</option>';
+        if(!term) return;
+        App.DB.Rules[term].services.forEach(srv => {
+            sel.innerHTML += `<option value="${srv}">${srv}</option>`;
+        });
+        this.buildChargeTemplate();
+    },
+
+    buildChargeTemplate() {
+        const term = document.getElementById('q-trade-term').value;
+        const srv = document.getElementById('q-service').value;
+        const container = document.getElementById('charges-container');
+        const addrMod = document.getElementById('address-module');
+        const orgAddr = document.getElementById('block-origin-addr');
+        const dstAddr = document.getElementById('block-dest-addr');
+        
+        container.innerHTML = '';
+        if(!term || !srv) return;
+
+        // Address Display Logic
+        addrMod.style.display = 'grid';
+        orgAddr.style.display = term === 'EXW' ? 'block' : 'none';
+        dstAddr.style.display = srv.includes('Door DDP') || srv.includes('Door DAP') ? 'block' : 'none';
+        if(orgAddr.style.display === 'none' && dstAddr.style.display === 'none') addrMod.style.display = 'none';
+
+        // Charge Template Logic
+        const templateKeys = App.DB.Rules[term].templates[srv];
+        templateKeys.forEach(key => {
+            const dict = App.DB.Dict[key];
+            const html = `
+                <div class="charge-row" data-key="${key}" data-cat="${dict.cat}">
+                    <div class="charge-name"><div class="zh">${dict.zh}</div><div class="en">${dict.en}</div></div>
+                    <div class="money-input"><input type="text" class="input-cost" value="0.00" onblur="App.Logic.formatInput(this)" onkeyup="App.Logic.calcTotals()"></div>
+                    <div class="money-input"><input type="text" class="input-sell" value="0.00" onblur="App.Logic.formatInput(this)" onkeyup="App.Logic.calcTotals()"></div>
+                    <div class="profit-display">0.00</div>
+                </div>
+            `;
+            container.insertAdjacentHTML('beforeend', html);
+        });
+        this.matchOceanRate();
+        this.calcTotals();
+    },
+
+    matchOceanRate() {
+        const pol = document.getElementById('q-pol').value;
+        const pod = document.getElementById('q-pod').value;
+        const type = document.getElementById('q-container').value;
+        
+        const rate = App.DB.Rates.find(r => r.pol === pol && r.pod === pod && r.type === type);
+        const oceanRow = document.querySelector('.charge-row[data-key="ocean"]');
+        if(oceanRow && rate) {
+            oceanRow.querySelector('.input-cost').value = App.Utils.formatMoney(rate.cost);
+            oceanRow.querySelector('.input-sell').value = App.Utils.formatMoney(rate.sell);
+            this.calcTotals();
+            App.Utils.toast(`自动匹配内含运费底价: USD ${rate.cost}`);
+        }
+    },
+
+    formatInput(el) {
+        let val = App.Utils.unformatMoney(el.value);
+        el.value = App.Utils.formatMoney(val);
+        this.calcTotals();
+    },
+
+    calcTotals() {
+        let totOrg = 0, totOcn = 0, totDst = 0;
+        let sumCost = 0, sumSell = 0;
+
+        document.querySelectorAll('.charge-row').forEach(row => {
+            const cat = row.dataset.cat;
+            const cost = App.Utils.unformatMoney(row.querySelector('.input-cost').value);
+            const sell = App.Utils.unformatMoney(row.querySelector('.input-sell').value);
+            const profit = sell - cost;
+            
+            row.querySelector('.profit-display').innerText = App.Utils.formatMoney(profit);
+
+            if(cat === 'Origin') totOrg += sell;
+            else if(cat === 'Ocean') totOcn += sell;
+            else if(cat === 'Dest') totDst += sell;
+
+            sumCost += cost;
+            sumSell += sell;
+        });
+
+        const grand = totOrg + totOcn + totDst;
+        const netProfit = sumSell - sumCost;
+        const margin = sumSell > 0 ? (netProfit / sumSell * 100).toFixed(2) : '0.00';
+
+        document.getElementById('tot-origin').innerText = `USD ${App.Utils.formatMoney(totOrg)}`;
+        document.getElementById('tot-ocean').innerText = `USD ${App.Utils.formatMoney(totOcn)}`;
+        document.getElementById('tot-dest').innerText = `USD ${App.Utils.formatMoney(totDst)}`;
+        document.getElementById('tot-grand').innerText = `USD ${App.Utils.formatMoney(grand)}`;
+
+        document.getElementById('prof-cost').innerText = `USD ${App.Utils.formatMoney(sumCost)}`;
+        document.getElementById('prof-sell').innerText = `USD ${App.Utils.formatMoney(sumSell)}`;
+        document.getElementById('prof-net').innerText = `USD ${App.Utils.formatMoney(netProfit)}`;
+        document.getElementById('prof-margin').innerText = `${margin}%`;
+    },
+
+    saveQuote() {
+        // Validation
+        const reqFields = ['q-cust-name', 'q-valid-date', 'q-trade-term', 'q-service', 'q-container', 'q-pol', 'q-pod'];
+        for(let id of reqFields) {
+            if(!document.getElementById(id).value.trim()) {
+                alert(`请填写带 * 的必填字段！(Missing required field)`);
+                return;
+            }
+        }
+
+        // Build JSON Object
+        let qid = document.getElementById('q-sys-id').value;
+        if(!qid) { qid = App.Utils.generateQuoteID(); document.getElementById('q-sys-id').value = qid; }
+
+        let status = 'Active';
+        if(new Date(document.getElementById('q-valid-date').value) < new Date(App.Utils.getTodayStr())) status = 'Expired';
+
+        const data = {
+            id: qid,
+            version: parseInt(document.getElementById('q-sys-version').value) || 1,
+            status: status,
+            createDate: App.Utils.getTodayStr(),
+            customer: {
+                name: document.getElementById('q-cust-name').value,
+                company: document.getElementById('q-cust-comp').value,
+                email: document.getElementById('q-cust-email').value,
+                validDate: document.getElementById('q-valid-date').value
+            },
+            trade: {
+                term: document.getElementById('q-trade-term').value,
+                service: document.getElementById('q-service').value
+            },
+            shipment: {
+                container: document.getElementById('q-container').value,
+                commodity: document.getElementById('q-commodity').value,
+                pol: document.getElementById('q-pol').value,
+                pod: document.getElementById('q-pod').value,
+                originAddr: document.getElementById('q-addr-origin').value,
+                destAddr: document.getElementById('q-addr-dest').value
+            },
+            charges: []
+        };
+
+        document.querySelectorAll('.charge-row').forEach(row => {
+            data.charges.push({
+                key: row.dataset.key,
+                cat: row.dataset.cat,
+                cost: App.Utils.unformatMoney(row.querySelector('.input-cost').value),
+                sell: App.Utils.unformatMoney(row.querySelector('.input-sell').value)
+            });
+        });
+
+        // Totals mapping
+        data.totals = {
+            origin: App.Utils.unformatMoney(document.getElementById('tot-origin').innerText.replace('USD ', '')),
+            ocean: App.Utils.unformatMoney(document.getElementById('tot-ocean').innerText.replace('USD ', '')),
+            dest: App.Utils.unformatMoney(document.getElementById('tot-dest').innerText.replace('USD ', '')),
+            grand: App.Utils.unformatMoney(document.getElementById('tot-grand').innerText.replace('USD ', '')),
+            cost: App.Utils.unformatMoney(document.getElementById('prof-cost').innerText.replace('USD ', '')),
+            net: App.Utils.unformatMoney(document.getElementById('prof-net').innerText.replace('USD ', ''))
+        };
+
+        App.Storage.saveQuote(data);
+        document.getElementById('quote-id-display').innerText = `ID: ${data.id} (V${data.version})`;
+        document.getElementById('q-sys-version').value = data.version;
+        
+        App.Utils.toast(`报价 ${data.id} 保存成功！`);
+        App.UI.updateDashboard();
+    },
+
+    loadQuote(id) {
+        const q = App.Storage.getQuote(id);
+        if(!q) return;
+
+        document.getElementById('q-sys-id').value = q.id;
+        document.getElementById('q-sys-version').value = q.version;
+        document.getElementById('quote-id-display').innerText = `ID: ${q.id} (V${q.version})`;
+
+        document.getElementById('q-cust-name').value = q.customer.name;
+        document.getElementById('q-cust-comp').value = q.customer.company;
+        document.getElementById('q-cust-email').value = q.customer.email;
+        document.getElementById('q-valid-date').value = q.customer.validDate;
+
+        document.getElementById('q-trade-term').value = q.trade.term;
+        this.updateServiceOptions(); // trigger load
+        document.getElementById('q-service').value = q.trade.service;
+        
+        document.getElementById('q-container').value = q.shipment.container;
+        document.getElementById('q-commodity').value = q.shipment.commodity;
+        document.getElementById('q-pol').value = q.shipment.pol;
+        document.getElementById('q-pod').value = q.shipment.pod;
+        document.getElementById('q-addr-origin').value = q.shipment.originAddr;
+        document.getElementById('q-addr-dest').value = q.shipment.destAddr;
+
+        this.buildChargeTemplate(); // Regenerate rows based on term/service
+
+        // Inject saved values
+        q.charges.forEach(c => {
+            const row = document.querySelector(`.charge-row[data-key="${c.key}"]`);
+            if(row) {
+                row.querySelector('.input-cost').value = App.Utils.formatMoney(c.cost);
+                row.querySelector('.input-sell').value = App.Utils.formatMoney(c.sell);
+            }
+        });
+
+        this.calcTotals();
+        App.UI.navigate('create-quote');
+    },
+    
+    duplicateQuote(id) {
+        this.loadQuote(id);
+        // Clear IDs and reset dates to make it fresh
+        document.getElementById('q-sys-id').value = '';
+        document.getElementById('q-sys-version').value = '';
+        document.getElementById('quote-id-display').innerText = 'New Duplicate (Unsaved)';
+        document.getElementById('q-valid-date').value = '';
+        App.Utils.toast('已复制历史报价数据，请修改并保存生成新编号。');
+    }
+};
+
+// --- 5. EXPORT ENGINE (PDF & Image Generation) ---
+App.Export = {
+    prepareDOM() {
+        // Map UI data strictly to English Template DOM
+        const qid = document.getElementById('q-sys-id').value;
+        if(!qid) { alert('请先保存报价！'); return false; }
+
+        document.getElementById('exp-id').innerText = qid;
+        document.getElementById('exp-date').innerText = App.Utils.getTodayStr();
+        document.getElementById('exp-valid').innerText = document.getElementById('q-valid-date').value;
+        
+        document.getElementById('exp-cust').innerText = document.getElementById('q-cust-name').value;
+        document.getElementById('exp-comp').innerText = document.getElementById('q-cust-comp').value || 'N/A';
+        
+        document.getElementById('exp-term').innerText = document.getElementById('q-trade-term').value;
+        document.getElementById('exp-service').innerText = document.getElementById('q-service').value;
+        
+        document.getElementById('exp-pol').innerText = document.getElementById('q-pol').value;
+        document.getElementById('exp-pod').innerText = document.getElementById('q-pod').value;
+        document.getElementById('exp-container').innerText = document.getElementById('q-container').value;
+        document.getElementById('exp-commodity').innerText = document.getElementById('q-commodity').value;
+
+        // Address Display Logic
+        const oAddr = document.getElementById('q-addr-origin').value;
+        const dAddr = document.getElementById('q-addr-dest').value;
+        document.getElementById('exp-pickup-wrap').style.display = oAddr ? 'block' : 'none';
+        document.getElementById('exp-pickup').innerText = oAddr;
+        document.getElementById('exp-deliv-wrap').style.display = dAddr ? 'block' : 'none';
+        document.getElementById('exp-deliv').innerText = dAddr;
+
+        // Charges (English Only)
+        const tbody = document.getElementById('exp-charges-body');
+        tbody.innerHTML = '';
+        document.querySelectorAll('.charge-row').forEach(row => {
+            const key = row.dataset.key;
+            const dict = App.DB.Dict[key];
+            const sellVal = App.Utils.unformatMoney(row.querySelector('.input-sell').value);
+            if(sellVal > 0) { // Only show charges with > 0 value
+                tbody.innerHTML += `<tr><td>${dict.en}</td><td style="text-align:center;">${dict.cat}</td><td class="num">${App.Utils.formatMoney(sellVal)}</td></tr>`;
+            }
+        });
+
+        // Totals
+        document.getElementById('exp-tot-org').innerText = document.getElementById('tot-origin').innerText.replace('USD ', '');
+        document.getElementById('exp-tot-ocn').innerText = document.getElementById('tot-ocean').innerText.replace('USD ', '');
+        document.getElementById('exp-tot-dst').innerText = document.getElementById('tot-dest').innerText.replace('USD ', '');
+        document.getElementById('exp-tot-grd').innerText = document.getElementById('tot-grand').innerText;
+        
+        return true;
+    },
+
+    generatePDF() {
+        if(!this.prepareDOM()) return;
+        App.Utils.toast('正在生成高精度商务PDF，请稍候...');
+        const element = document.getElementById('pdf-content');
+        
+        // Temporarily show for canvas capturing, then hide
+        const layer = document.getElementById('export-layer');
+        layer.style.left = '0'; layer.style.zIndex = '-1';
+        
+        html2canvas(element, { scale: 2, useCORS: true }).then(canvas => {
+            layer.style.left = '-9999px';
+            const imgData = canvas.toDataURL('image/jpeg', 1.0);
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF('p', 'mm', 'a4');
+            
+            const pdfWidth = pdf.internal.pageSize.getWidth();
+            const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+            
+            pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
+            pdf.save(`${document.getElementById('exp-id').innerText}.pdf`);
+            App.Utils.toast('PDF导出完成');
+        });
+    },
+
+    generateImage() {
+        if(!this.prepareDOM()) return;
+        App.Utils.toast('正在生成高清图片...');
+        const layer = document.getElementById('export-layer');
+        layer.style.left = '0'; layer.style.zIndex = '-1';
+
+        html2canvas(document.getElementById('pdf-content'), { scale: 3 }).then(canvas => {
+            layer.style.left = '-9999px';
+            const a = document.createElement('a');
+            a.href = canvas.toDataURL('image/png');
+            a.download = `${document.getElementById('exp-id').innerText}_HQ.png`;
+            a.click();
+        });
+    }
+};
+
+// --- 6. UI & VIEW CONTROLLER ---
+App.UI = {
+    init() {
+        // Load Select Options
+        this.loadSelect('q-pol', App.DB.PortsOrigin);
+        this.loadSelect('q-pod', App.DB.PortsDest);
+        this.loadSelect('q-container', App.DB.Containers);
+        
+        // Initial setup
+        this.updateDashboard();
+        
+        // Status Check for Auto-Expire
+        this.checkExpiredQuotes();
+    },
+
+    loadSelect(id, array) {
+        const sel = document.getElementById(id);
+        array.forEach(item => sel.innerHTML += `<option value="${item}">${item}</option>`);
+    },
+
+    navigate(sectionId) {
+        document.querySelectorAll('.page-section').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+        
+        document.getElementById(sectionId).classList.add('active');
+        event.target.classList.add('active');
+
+        if(sectionId === 'database') this.renderDB();
+        if(sectionId === 'analytics') this.renderAnalytics();
+        if(sectionId === 'create-quote' && !document.getElementById('q-sys-id').value) {
+            // Reset form if navigating to empty create quote
+            document.getElementById('quote-id-display').innerText = 'New Draft';
+        }
+    },
+
+    checkExpiredQuotes() {
+        let db = App.Storage.getAll();
+        let changed = false;
+        const today = new Date(App.Utils.getTodayStr());
+        db.forEach(q => {
+            if(q.status === 'Active' && new Date(q.customer.validDate) < today) {
+                q.status = 'Expired';
+                changed = true;
+            }
+        });
+        if(changed) App.Storage.saveAll(db);
+    },
+
+    updateDashboard() {
+        const db = App.Storage.getAll();
+        document.getElementById('dash-total').innerText = db.length;
+        
+        let active = 0, sumVal = 0, sumProf = 0;
+        let recentHTML = '';
+        
+        // Sort descending
+        const sorted = db.sort((a,b) => b.id.localeCompare(a.id));
+        
+        sorted.forEach((q, i) => {
+            if(q.status === 'Active') active++;
+            sumVal += q.totals.grand;
+            sumProf += q.totals.net;
+
+            if(i < 5) { // Top 5 recent
+                recentHTML += `<tr>
+                    <td>${q.id}</td><td>${q.createDate}</td><td>${q.customer.name}</td>
+                    <td>${q.shipment.pol} &rarr; ${q.shipment.pod}</td>
+                    <td style="font-family:var(--font-numeric); font-weight:600;">${App.Utils.formatMoney(q.totals.grand)}</td>
+                    <td><span class="status-badge status-${q.status}">${q.status}</span></td>
+                </tr>`;
+            }
+        });
+
+        document.getElementById('dash-active').innerText = active;
+        document.getElementById('dash-avg').innerText = db.length ? `USD ${App.Utils.formatMoney(sumVal / db.length)}` : '0.00';
+        document.getElementById('dash-profit').innerText = `USD ${App.Utils.formatMoney(sumProf)}`;
+        document.getElementById('dash-recent-table').innerHTML = recentHTML;
+    },
+
+    renderDB() {
+        const db = App.Storage.getAll();
+        const term = document.getElementById('db-search').value.toLowerCase();
+        let html = '';
+        
+        db.reverse().forEach(q => {
+            const searchStr = `${q.id} ${q.customer.name} ${q.shipment.pol} ${q.shipment.pod}`.toLowerCase();
+            if(term && !searchStr.includes(term)) return;
+
+            html += `<tr>
+                <td><strong>${q.id}</strong></td>
+                <td>V${q.version}</td>
+                <td>${q.customer.name}</td>
+                <td>${q.shipment.pol} - ${q.shipment.pod}</td>
+                <td><span style="font-size:11px;color:#888;">${q.trade.term}</span><br>${q.trade.service}</td>
+                <td style="font-family:var(--font-numeric); font-weight:600;">$${App.Utils.formatMoney(q.totals.grand)}</td>
+                <td><span class="status-badge status-${q.status}">${q.status}</span></td>
+                <td>
+                    <button class="btn-secondary" style="padding:4px 8px; font-size:11px;" onclick="App.Logic.loadQuote('${q.id}')">Edit</button>
+                    <button class="btn-primary" style="padding:4px 8px; font-size:11px;" onclick="App.Logic.duplicateQuote('${q.id}')">Copy</button>
+                </td>
+            </tr>`;
+        });
+        document.getElementById('db-table-body').innerHTML = html;
+    },
+
+    renderAnalytics() {
+        const db = App.Storage.getAll();
+        if(db.length === 0) return;
+
+        let dates = [], profitData = [], marginData = [];
+        // Group by Date for simple chart
+        let aggr = {};
+        db.forEach(q => {
+            if(!aggr[q.createDate]) aggr[q.createDate] = { net:0, sell:0 };
+            aggr[q.createDate].net += q.totals.net;
+            aggr[q.createDate].sell += q.totals.grand;
+        });
+
+        for(let d in aggr) {
+            dates.push(d);
+            profitData.push(aggr[d].net);
+            marginData.push(aggr[d].sell > 0 ? (aggr[d].net / aggr[d].sell * 100).toFixed(2) : 0);
+        }
+
+        const myChart = echarts.init(document.getElementById('chart-profit'));
+        myChart.setOption({
+            tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
+            legend: { data: ['Net Profit (USD)', 'Margin (%)'] },
+            xAxis: [{ type: 'category', data: dates }],
+            yAxis: [
+                { type: 'value', name: 'Profit', axisLabel: { formatter: '${value}' } },
+                { type: 'value', name: 'Margin', axisLabel: { formatter: '{value} %' } }
+            ],
+            series: [
+                { name: 'Net Profit (USD)', type: 'bar', itemStyle: { color: '#0d8246' }, data: profitData },
+                { name: 'Margin (%)', type: 'line', yAxisIndex: 1, itemStyle: { color: '#B89B5E' }, data: marginData }
+            ]
+        });
+    }
+};
+
+// Bootstrap
+window.onload = () => App.UI.init();
+
+</script>
+</body>
+</html>
